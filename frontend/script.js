@@ -3,6 +3,15 @@ let targetsData = [];
 let chartInstance = null;
 
 document.addEventListener('DOMContentLoaded', () => {
+    fetch('/api/status')
+        .then(res => res.json())
+        .then(data => {
+            if (data.version) {
+                document.getElementById('app-version').textContent = 'v' + data.version + ' • ';
+            }
+        })
+        .catch(() => {});
+
     // Navigation Tabs Setup
     const navLinks = document.querySelectorAll('.nav-link');
     navLinks.forEach(link => {

@@ -28,6 +28,10 @@ var trayIcon []byte
 //go:embed winres/icon2.png
 var reportLogo []byte
 
+// appVersion is shown in the web dashboard. Keep it in step with
+// winres/winres.json; TestAppVersionMatchesWinres checks this.
+const appVersion = "1.1.0"
+
 var activeURL string
 
 func init() {
@@ -148,7 +152,7 @@ func isKnownTargetType(t string) bool {
 
 func handleStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(`{"status": "ok"}`))
+	json.NewEncoder(w).Encode(map[string]string{"status": "ok", "version": appVersion})
 }
 
 func handleShutdown(w http.ResponseWriter, r *http.Request) {
