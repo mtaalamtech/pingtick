@@ -64,7 +64,7 @@ If **Smart App Control** is turned on, Windows blocks unsigned apps and has no "
 You can check that your download matches the release by comparing its SHA-256 hash with the `.sha256` file published beside it:
 
 ```powershell
-Get-FileHash .\PingTick_v1.1.0_windows_x64.zip -Algorithm SHA256
+Get-FileHash .\PingTick_v1.1.1_windows_x64.zip -Algorithm SHA256
 ```
 
 ## Privacy and network use
@@ -95,7 +95,7 @@ go build -trimpath -ldflags "-s -w -H=windowsgui" -o PingTick.exe .
 To produce the release zip and its checksum in `dist\`:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Version 1.1.0
+powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Version 1.1.1
 ```
 
 The icon, version details and Windows manifest come from `winres/winres.json`. After changing that file, regenerate the `.syso` files with `go run github.com/tc-hib/go-winres@v0.3.3 make`.

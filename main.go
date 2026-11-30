@@ -30,7 +30,7 @@ var reportLogo []byte
 
 // appVersion is shown in the web dashboard. Keep it in step with
 // winres/winres.json; TestAppVersionMatchesWinres checks this.
-const appVersion = "1.1.0"
+const appVersion = "1.1.1"
 
 var activeURL string
 
