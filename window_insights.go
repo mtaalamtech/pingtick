@@ -148,10 +148,12 @@ func safeFileName(name string) string {
 }
 
 func showInsightsFromWindow() {
-	target := selectedTarget()
-	if target == nil {
-		return
+	if target := selectedTarget(); target != nil {
+		showInsightsFor(target)
 	}
+}
+
+func showInsightsFor(target *Target) {
 	if insightsUI.hwnd == 0 && !createInsightsWindow() {
 		showMonitorMessage("Could not open Insights.")
 		return

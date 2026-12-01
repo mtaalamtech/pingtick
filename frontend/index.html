@@ -112,22 +112,25 @@
 
                 <div class="main-panel glass">
                     <div class="panel-header">
-                        <h2>Active System Monitors</h2>
+                        <div>
+                            <h2>Active System Monitors</h2>
+                            <p class="panel-hint text-secondary">Click a row to open Insights. Click a column heading to sort.</p>
+                        </div>
                         <span class="badge live-badge">LIVE UPDATES</span>
                     </div>
                     <div class="table-responsive">
-                        <table class="targets-table">
-                            <thead>
+                        <table class="targets-table dashboard-table">
+                            <thead id="dashboard-targets-head">
                                 <tr>
-                                    <th>Tag Group</th>
-                                    <th>Status</th>
-                                    <th>Target Name</th>
-                                    <th>Target Host</th>
-                                    <th>Reply IP Address</th>
-                                    <th>Health (Uptime)</th>
-                                    <th>Performance / SSL Expiry</th>
-                                    <th>Check Type</th>
-                                    <th>Last Inspected</th>
+                                    <th class="col-tag" data-sort="tag"><button type="button">Tag Group</button></th>
+                                    <th data-sort="status"><button type="button">Status</button></th>
+                                    <th data-sort="name"><button type="button">Target Name</button></th>
+                                    <th class="col-host" data-sort="host"><button type="button">Target Host</button></th>
+                                    <th class="col-reply" data-sort="reply_ip"><button type="button">Reply IP Address</button></th>
+                                    <th data-sort="health"><button type="button">Health</button></th>
+                                    <th data-sort="result"><button type="button">Performance</button></th>
+                                    <th class="col-type" data-sort="type"><button type="button">Check Type</button></th>
+                                    <th class="col-last" data-sort="last_check"><button type="button">Last Inspected</button></th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
@@ -214,7 +217,7 @@
                 <div class="main-panel glass">
                     <div
                         style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
-                        <div style="display: flex; gap: 1rem; align-items: center;">
+                        <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
                             <label>Report Period:</label>
                             <select id="report-period" onchange="toggleReportPeriod(); fetchGlobalHistory()"
                                 style="background: var(--bg-color); color: var(--text-primary); border: 1px solid rgba(255,255,255,0.1); padding: 0.5rem 1rem; border-radius: 0.25rem;">
@@ -223,7 +226,7 @@
                                 <option value="this_week">Last 7 Days</option>
                                 <option value="custom">Custom Date(s)</option>
                             </select>
-                            <div id="custom-date-pickers" style="display: none; gap: 0.5rem; align-items: center;">
+                            <div id="custom-date-pickers" style="display: none; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
                                 <input type="date" id="report-start-date" onchange="fetchGlobalHistory()"
                                     style="background: var(--bg-color); color: var(--text-primary); border: 1px solid rgba(255,255,255,0.1); padding: 0.5rem; border-radius: 0.25rem;">
                                 <span class="text-secondary">to</span>
@@ -546,7 +549,7 @@
                 </div>
                 <button class="close-btn" onclick="closeChartModal()">&times;</button>
             </div>
-            <div class="modal-body" style="overflow-y: auto; max-height: 80vh;">
+            <div class="modal-body">
                 <div class="chart-container">
                     <canvas id="latencyChart"></canvas>
                 </div>

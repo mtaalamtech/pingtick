@@ -5,6 +5,7 @@ import (
 	"log"
 	"net"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -85,7 +86,19 @@ const (
 	lvcfText                  = 0x0004
 	lvifText                  = 0x0001
 	lvnGetDispInfoW     int32 = -177
+	lvnColumnClick      int32 = -108
+	lvnItemActivate     int32 = -114
 	nmCustomDraw        int32 = -12
+
+	lvmGetHeader    = lvmFirst + 31
+	lvmSetItemState = lvmFirst + 43
+	lvisFocused     = 0x0001
+
+	hdmGetItemW = 0x1200 + 11
+	hdmSetItemW = 0x1200 + 12
+	hdiFormat   = 0x0004
+	hdfSortDown = 0x0200
+	hdfSortUp   = 0x0400
 
 	cddsPrePaint     = 0x00000001
 	cddsItemPrePaint = 0x00010001
@@ -233,6 +246,34 @@ type nmLvDispInfo struct {
 	item lvItem
 }
 
+// nmListView covers the start of NMLISTVIEW and NMITEMACTIVATE, which is all
+// the column-click and activate notifications need.
+type nmListView struct {
+	hdr      nmHdr
+	item     int32
+	subItem  int32
+	newState uint32
+	oldState uint32
+	changed  uint32
+	action   winPoint
+	lParam   uintptr
+}
+
+type hdItem struct {
+	mask       uint32
+	cxy        int32
+	text       *uint16
+	bitmap     uintptr
+	textMax    int32
+	format     int32
+	lParam     uintptr
+	image      int32
+	order      int32
+	filterType uint32
+	filter     uintptr
+	state      uint32
+}
+
 type nmLvCustomDraw struct {
 	hdr       nmHdr
 	drawStage uint32
@@ -275,6 +316,8 @@ var monitorUI struct {
 	dpi                                                       int32
 	rows                                                      []*Target
 	statusText                                                string
+	sortColumn                                                int // -1 keeps the database order
+	sortDescending                                            bool
 }
 
 func registerWindowClass(name string, proc uintptr) error {
@@ -427,6 +470,7 @@ func runMonitorWindow() {
 		return
 	}
 	monitorUI.hwnd = hwnd
+	monitorUI.sortColumn = -1
 	createMonitorControls(instance)
 	layoutMonitorWindow()
 	refreshMonitorRows()
@@ -521,9 +565,37 @@ func layoutMonitorWindow() {
 	moveControl(monitorUI.statusBar, gap, client.bottom-statusHeight-gap/2, client.right-gap*2, statusHeight)
 }
 
+func selectedRowIndex() int {
+	return int(int32(sendMessage(monitorUI.list, lvmGetNextItem, ^uintptr(0), lvniSelected)))
+}
+
+// selectListRow selects and focuses one row, or clears the selection for -1.
+func selectListRow(row int) {
+	clear := lvItem{stateMask: lvisSelected | lvisFocused}
+	sendMessage(monitorUI.list, lvmSetItemState, ^uintptr(0), uintptr(unsafe.Pointer(&clear)))
+	if row >= 0 {
+		item := lvItem{state: lvisSelected | lvisFocused, stateMask: lvisSelected | lvisFocused}
+		sendMessage(monitorUI.list, lvmSetItemState, uintptr(row), uintptr(unsafe.Pointer(&item)))
+	}
+}
+
 func refreshMonitorRows() {
+	// The list only knows row numbers, so remember which target was selected
+	// and select it again wherever sorting has moved it.
+	oldIndex, selectedID := selectedRowIndex(), ""
+	if oldIndex >= 0 && oldIndex < len(monitorUI.rows) {
+		selectedID = monitorUI.rows[oldIndex].ID
+	}
+
 	monitorUI.rows = GetTargets()
+	sortTargets(monitorUI.rows, monitorUI.sortColumn, monitorUI.sortDescending)
 	sendMessage(monitorUI.list, lvmSetItemCount, uintptr(len(monitorUI.rows)), lvsicfNoScroll)
+	if selectedID != "" {
+		newIndex := slices.IndexFunc(monitorUI.rows, func(t *Target) bool { return t.ID == selectedID })
+		if newIndex != oldIndex {
+			selectListRow(newIndex)
+		}
+	}
 	procInvalidateRect.Call(monitorUI.list, 0, 0)
 
 	online, offline := 0, 0
@@ -553,8 +625,8 @@ func showMonitorMessage(text string) {
 
 // selectedTarget returns the selected row, telling the user if there is none.
 func selectedTarget() *Target {
-	selected := int32(sendMessage(monitorUI.list, lvmGetNextItem, ^uintptr(0), lvniSelected))
-	if selected < 0 || int(selected) >= len(monitorUI.rows) {
+	selected := selectedRowIndex()
+	if selected < 0 || selected >= len(monitorUI.rows) {
 		showMonitorMessage("Select a target first.")
 		return nil
 	}
@@ -633,6 +705,34 @@ func copyCellText(item *lvItem, value string) {
 // draw reports every row as selected when LVS_SHOWSELALWAYS is set.
 func listRowSelected(list, row uintptr) bool {
 	return sendMessage(list, lvmGetItemState, row, lvisSelected)&lvisSelected != 0
+}
+
+// sortByColumn handles a click on a column header.
+func sortByColumn(column int) {
+	if column < 0 || column >= len(monitorColumns) {
+		return
+	}
+	monitorUI.sortColumn, monitorUI.sortDescending = nextSort(monitorUI.sortColumn, monitorUI.sortDescending, column)
+	updateSortArrows()
+	refreshMonitorRows()
+}
+
+// updateSortArrows shows the sort arrow on the sorted column's header only.
+func updateSortArrows() {
+	header := sendMessage(monitorUI.list, lvmGetHeader, 0, 0)
+	for i := range monitorColumns {
+		item := hdItem{mask: hdiFormat}
+		sendMessage(header, hdmGetItemW, uintptr(i), uintptr(unsafe.Pointer(&item)))
+		item.format &^= hdfSortUp | hdfSortDown
+		if i == monitorUI.sortColumn {
+			if monitorUI.sortDescending {
+				item.format |= hdfSortDown
+			} else {
+				item.format |= hdfSortUp
+			}
+		}
+		sendMessage(header, hdmSetItemW, uintptr(i), uintptr(unsafe.Pointer(&item)))
+	}
 }
 
 func handleListCustomDraw(draw *nmLvCustomDraw) uintptr {
@@ -718,6 +818,15 @@ func monitorWindowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 				return 0
 			case nmCustomDraw:
 				return handleListCustomDraw(fromLParam[nmLvCustomDraw](lParam))
+			case lvnColumnClick:
+				sortByColumn(int(fromLParam[nmListView](lParam).subItem))
+				return 0
+			case lvnItemActivate:
+				// Sent on double-click; the row is already selected by then.
+				if row := int(fromLParam[nmListView](lParam).item); row >= 0 && row < len(monitorUI.rows) {
+					showInsightsFor(monitorUI.rows[row])
+				}
+				return 0
 			}
 		}
 	}

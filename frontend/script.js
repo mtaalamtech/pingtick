@@ -2,6 +2,68 @@ let activeTab = 'dashboard-tab';
 let targetsData = [];
 let chartInstance = null;
 
+// Dashboard sort order. An empty key keeps the order the server sends.
+let dashboardSort = { key: '', desc: false };
+try {
+    const saved = JSON.parse(localStorage.getItem('pingtick-dashboard-sort'));
+    if (saved && typeof saved.key === 'string') dashboardSort = { key: saved.key, desc: !!saved.desc };
+} catch (err) { }
+
+const statusRank = { offline: 0, unknown: 1, online: 2 };
+
+function ipv4Number(value) {
+    const parts = String(value || '').split('.');
+    if (parts.length !== 4 || parts.some(p => !/^\d{1,3}$/.test(p) || Number(p) > 255)) return null;
+    return parts.reduce((n, p) => n * 256 + Number(p), 0);
+}
+
+// Compares IPv4 addresses numerically (10.0.0.2 before 10.0.0.10), then text.
+function compareAddresses(a, b) {
+    const ipA = ipv4Number(a), ipB = ipv4Number(b);
+    if (ipA !== null && ipB !== null) return ipA - ipB;
+    if (ipA !== null) return -1;
+    if (ipB !== null) return 1;
+    return String(a || '').localeCompare(String(b || ''), undefined, { sensitivity: 'base', numeric: true });
+}
+
+function compareText(a, b) {
+    return String(a || '').localeCompare(String(b || ''), undefined, { sensitivity: 'base', numeric: true });
+}
+
+function failedRatio(t) {
+    return t.total_sent > 0 ? t.failed_count / t.total_sent : -1;
+}
+
+const dashboardComparers = {
+    tag: (a, b) => compareText(a.tag, b.tag),
+    status: (a, b) => (statusRank[a.status] ?? 3) - (statusRank[b.status] ?? 3),
+    name: (a, b) => compareText(a.name, b.name),
+    host: (a, b) => compareAddresses(a.host, b.host),
+    reply_ip: (a, b) => compareAddresses(a.reply_ip, b.reply_ip),
+    health: (a, b) => failedRatio(a) - failedRatio(b),
+    // Rows without a result go after the ones that have one.
+    result: (a, b) => ((a.status === 'online' ? 0 : 1) - (b.status === 'online' ? 0 : 1)) || (a.latency - b.latency),
+    type: (a, b) => compareText(a.type, b.type),
+    last_check: (a, b) => new Date(a.last_check) - new Date(b.last_check),
+};
+
+function sortedTargets() {
+    const compare = dashboardComparers[dashboardSort.key];
+    if (!compare) return targetsData;
+    const direction = dashboardSort.desc ? -1 : 1;
+    // Ties stay in name order so rows don't jump between refreshes.
+    return [...targetsData].sort((a, b) => (compare(a, b) * direction) || compareText(a.name, b.name));
+}
+
+function updateSortHeaders() {
+    document.querySelectorAll('#dashboard-targets-head th[data-sort]').forEach(th => {
+        const active = th.dataset.sort === dashboardSort.key;
+        th.classList.toggle('sorted', active);
+        th.classList.toggle('desc', active && dashboardSort.desc);
+        th.setAttribute('aria-sort', active ? (dashboardSort.desc ? 'descending' : 'ascending') : 'none');
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     fetch('/api/status')
         .then(res => res.json())
@@ -32,12 +94,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     switchTab(activeTab);
 
-    // Row buttons carry only an id, so target names never reach inline handlers
+    // Row buttons carry only an id, so target names never reach inline handlers.
+    // A click anywhere else on a row opens that target's Insights.
     const targetActions = { insights: showTargetHistory, clone: cloneTarget, edit: editTarget, delete: deleteTarget };
     document.getElementById('dashboard-targets-list').addEventListener('click', (e) => {
         const button = e.target.closest('button[data-action]');
-        if (button) targetActions[button.dataset.action](button.dataset.id);
+        if (button) {
+            targetActions[button.dataset.action](button.dataset.id);
+            return;
+        }
+        const row = e.target.closest('tr[data-id]');
+        if (row && !window.getSelection().toString()) showTargetHistory(row.dataset.id);
     });
+
+    document.getElementById('dashboard-targets-head').addEventListener('click', (e) => {
+        const th = e.target.closest('th[data-sort]');
+        if (!th) return;
+        const key = th.dataset.sort;
+        dashboardSort = dashboardSort.key === key ? { key, desc: !dashboardSort.desc } : { key, desc: false };
+        try { localStorage.setItem('pingtick-dashboard-sort', JSON.stringify(dashboardSort)); } catch (err) { }
+        renderDashboardList();
+    });
+    updateSortHeaders();
 
     // Initial load generic setup
     fetchTargets();
@@ -144,14 +222,15 @@ function updateStatsBar() {
 function renderDashboardList() {
     const tbody = document.getElementById('dashboard-targets-list');
     if (!tbody) return;
+    updateSortHeaders();
 
     if (targetsData.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state text-secondary">No systems configured. Go to "Manage Targets" to add one.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="empty-state text-secondary">No systems configured yet. Click "+ Add New Target" to add one.</td></tr>`;
         return;
     }
 
     tbody.innerHTML = '';
-    targetsData.forEach(t => {
+    sortedTargets().forEach(t => {
         const timeAgo = (Date.now() - new Date(t.last_check).getTime()) / 1000;
         let lastCheckStr = timeAgo < 60 ? 'Just now' : Math.floor(timeAgo / 60) + 'm ago';
         if (!t.last_check || new Date(t.last_check).getFullYear() < 2000) lastCheckStr = 'Pending...';
@@ -192,23 +271,25 @@ function renderDashboardList() {
         if (t.total_sent > 0) {
             percentFail = Math.round((t.failed_count / t.total_sent) * 100);
         }
-        const healthStr = `<span class="${percentFail > 0 ? 'text-danger' : 'text-success'}">${percentFail}% Failed</span> <br><small class="text-secondary">Sent: ${t.total_sent}</small>`;
+        const healthStr = `<span style="white-space: nowrap;" class="${percentFail > 0 ? 'text-danger' : 'text-success'}">${percentFail}% Failed</span> <br><small class="text-secondary">Sent: ${t.total_sent}</small>`;
 
         const replyIp = t.reply_ip || '-';
         const groupTag = t.tag ? `<span class="badge" style="background: rgba(255,255,255,0.1); border: 1px solid var(--glass-border);">${escapeHtml(t.tag)}</span>` : '<span class="text-secondary">-</span>';
 
         const tr = document.createElement('tr');
+        tr.dataset.id = t.id;
+        tr.title = 'Open Insights';
         tr.innerHTML = `
-            <td>${groupTag}</td>
-            <td><span class="status-indicator ${t.status}"></span> ${t.status.toUpperCase()}</td>
+            <td class="col-tag">${groupTag}</td>
+            <td style="white-space: nowrap;"><span class="status-indicator ${escapeHtml(t.status)}"></span> ${escapeHtml(t.status.toUpperCase())}</td>
             <td><strong>${escapeHtml(t.name)}</strong></td>
-            <td><span class="pill">${escapeHtml(t.host)}</span></td>
-            <td>${escapeHtml(replyIp)}</td>
+            <td class="col-host"><span class="pill">${escapeHtml(t.host)}</span></td>
+            <td class="col-reply">${escapeHtml(replyIp)}</td>
             <td>${healthStr}</td>
             <td>${statsStr}</td>
-            <td><span class="text-secondary">${escapeHtml(typeIndicator)}</span></td>
-            <td class="text-secondary">${lastCheckStr}</td>
-            <td style="white-space: nowrap;">
+            <td class="col-type"><span class="text-secondary">${escapeHtml(typeIndicator)}</span></td>
+            <td class="col-last text-secondary">${lastCheckStr}</td>
+            <td class="row-actions">
                 <button class="btn secondary btn-sm" data-action="insights" data-id="${escapeHtml(t.id)}">Insights</button>
                 <button class="btn secondary btn-sm" data-action="clone" data-id="${escapeHtml(t.id)}">Clone</button>
                 <button class="btn primary btn-sm" data-action="edit" data-id="${escapeHtml(t.id)}">Edit</button>
