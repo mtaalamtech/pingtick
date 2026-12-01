@@ -1,5 +1,5 @@
 # Builds PingTick.exe and the release zip in the dist folder.
-#   powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Version 1.1.1
+#   powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Version 1.1.2
 param(
     [Parameter(Mandatory = $true)][string]$Version
 )
