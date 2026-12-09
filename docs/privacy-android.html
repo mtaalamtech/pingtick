@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PingTick for Android – Privacy Policy</title>
+<meta name="description" content="Privacy policy for the PingTick network monitor Android app.">
+<link rel="canonical" href="https://mtaalamtech.github.io/pingtick/privacy-android.html">
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+:root { --bg: #f4f6fb; --surface: #fff; --ink: #0f1a33; --muted: #55627d; --line: #dbe1ec; --accent: #2563eb; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0b1222; --surface: #121b30; --ink: #e6ecf8; --muted: #9aa8c4; --line: #24314f; --accent: #6b9bff; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 44em; margin: 0 auto; padding: 48px 16px 64px; }
+article { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px clamp(18px, 4vw, 40px); }
+h1 { font-size: 1.8em; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.15em; margin: 1.8em 0 .4em; }
+p.meta { color: var(--muted); margin: 0 0 1.5em; }
+a { color: var(--accent); }
+li { margin: .3em 0; }
+</style>
+</head>
+<body>
+<main>
+<article>
+<h1>PingTick for Android: Privacy Policy</h1>
+<p class="meta">Applies to the PingTick app (com.mtaalamtech.pingtick) by Core Mtaalam Technologies. Last updated 9 December 2026.</p>
+
+<p>PingTick is a network monitor. It checks the hosts you add and tells you when one stops answering. It has no account, no ads, no analytics and no tracking, and it does not send any information about you to us or to anyone else.</p>
+
+<h2>What the app stores</h2>
+<ul>
+  <li>The targets you add (name, host or address, check type, interval and optional tag).</li>
+  <li>The results of each check (time, status, latency, reply address and TTL) for the history period you choose in Settings (1 to 90 days).</li>
+  <li>Your settings, such as the alert threshold and whether monitoring continues in the background.</li>
+</ul>
+<p>All of this stays in the app's private storage on your phone. It is excluded from Android cloud backup and device transfer, and it is deleted when you remove a target, when it passes the history period, or when you uninstall the app.</p>
+
+<h2>Network connections</h2>
+<p>PingTick connects only to the hosts you add, and only to run the check you chose: a ping, a TCP connection to a port, a TLS handshake to read a certificate's expiry date, or a DNS lookup. Those hosts see your connection the way they would see any other. PingTick does not contact our servers or any other service, and it does not check for updates.</p>
+
+<h2>Permissions</h2>
+<ul>
+  <li><strong>Internet</strong>, to run the checks.</li>
+  <li><strong>Notifications</strong>, to alert you when a target goes down, comes back or has a certificate close to expiry, and to show the ongoing monitoring notification.</li>
+  <li><strong>Foreground service and run at start-up</strong>, so monitoring can continue when the app is closed and resume after a restart, if you turn that on in Settings.</li>
+</ul>
+
+<h2>Sharing</h2>
+<p>We do not collect, sell or share any data. If you use the share button on a target's Insights screen, PingTick creates a CSV file of that target's history and hands it to the app you pick. What happens next is up to you and that app.</p>
+
+<h2>Children</h2>
+<p>PingTick is a general-purpose tool. It is not directed at children and does not knowingly collect information from anyone.</p>
+
+<h2>Changes and contact</h2>
+<p>If this policy changes, the new version will be posted on this page with a new date. PingTick is open source, so you can check what the app does in its <a href="https://github.com/mtaalamtech/pingtick">source code</a>. Questions can be raised as an <a href="https://github.com/mtaalamtech/pingtick/issues">issue on GitHub</a>.</p>
+</article>
+</main>
+</body>
+</html>

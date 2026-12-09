@@ -98,6 +98,21 @@ To produce the release zip and its checksum in `dist\`:
 powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Version 1.1.2
 ```
 
+## Android
+
+PingTick for Android is a separate, standalone monitor in the [`android`](android) folder. Your phone runs its own ping, TCP port, SSL certificate and DNS checks, keeps the history, shows Insights with a chart and CSV export, and sends notifications. These use the same failure threshold, recovery messages and certificate warnings as the PC app. With **Keep monitoring when closed** switched on, a small ongoing notification keeps checks running in the background, much like the tray icon on Windows. It needs Android 8 or newer, has no account, ads or analytics, and only contacts the hosts you add.
+
+To build it you need JDK 17 and the Android SDK (platform 36):
+
+```powershell
+cd android
+.\gradlew testDebugUnitTest assembleDebug
+```
+
+The APK is written to `android\app\build\outputs\apk\debug\`. A signed release build (`.\gradlew assembleRelease`) reads its key from `android\keystore.properties`, which is not in the repository.
+
+## Windows resources
+
 The icon, version details and Windows manifest come from `winres/winres.json`. After changing that file, regenerate the `.syso` files with `go run github.com/tc-hib/go-winres@v0.3.3 make`.
 
 ## Contributing
