@@ -40,15 +40,15 @@ $g.DrawString("Network monitor for your phone", (New-Object Drawing.Font 'Segoe 
 $g.DrawString(("Ping {0} TCP port {0} SSL expiry {0} DNS" -f [char]0x00B7), (New-Object Drawing.Font 'Segoe UI', 20), $muted, 388, 300)
 $fg.Save("$out\feature-1024x500.png", [Drawing.Imaging.ImageFormat]::Png); $g.Dispose()
 
-# Screenshots: Play allows at most 2:1, so centre each 1080x2400 shot on a 1200x2400 canvas
+# Screenshots: Play wants 9:16, so centre each 1080x2400 shot on a 1350x2400 canvas
 # filled with the screenshot's own background colour.
 $i = 1
 foreach ($name in '05-list', '08-insights-ok', '22-dark', '14-settings') {
     $src = [Drawing.Image]::FromFile("$Shots\$name.png")
     $edge = ([Drawing.Bitmap]$src).GetPixel(5, 1200)
-    $canvas = New-Object Drawing.Bitmap 1200, 2400
+    $canvas = New-Object Drawing.Bitmap 1350, 2400
     $g = [Drawing.Graphics]::FromImage($canvas); $g.Clear($edge)
-    $g.DrawImage($src, 60, 0, 1080, 2400)
+    $g.DrawImage($src, 135, 0, 1080, 2400)
     $canvas.Save("$out\phone-$i-$name.png", [Drawing.Imaging.ImageFormat]::Png)
     $g.Dispose(); $src.Dispose(); $i++
 }
